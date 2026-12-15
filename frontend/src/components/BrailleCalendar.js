@@ -1,23 +1,10 @@
 import React, { useState } from 'react';
 import './BrailleCalendar.css';
+import { BRAILLE_DIGIT_DOTS, BRAILLE_NUMBER_SIGN } from '../braille';
 
-// Braille digit patterns (0-9)
-const brailleDigits = {
-  0: [0,1,1,1,1,0],
-  1: [1,0,0,0,0,0],
-  2: [1,1,0,0,0,0],
-  3: [1,0,0,1,0,0],
-  4: [1,0,0,1,1,0],
-  5: [1,0,0,0,1,0],
-  6: [1,1,0,1,0,0],
-  7: [1,1,0,1,1,0],
-  8: [1,1,0,0,1,0],
-  9: [0,1,0,1,0,0],
-};
-
-// Braille digit renderer
-function BrailleDigit({ digit }) {
-  const dots = brailleDigits[digit] || [0,0,0,0,0,0];
+// Braille digit renderer: now accepts a dots array (6 elements of 0/1)
+function BrailleDigit({ dots }) {
+  const d = dots || [0,0,0,0,0,0];
   return (
     <div style={{ display: 'inline-block', verticalAlign: 'middle' }}>
       <div style={{
@@ -27,15 +14,15 @@ function BrailleDigit({ digit }) {
         gap: '3px',
         margin: '0 auto'
       }}>
-        {dots.map((filled, idx) => (
+        {[0, 3, 1, 4, 2, 5].map((index) => (
           <div
-            key={idx}
+            key={index}
             style={{
               width: 8,
               height: 8,
               borderRadius: '50%',
-              background: filled ? '#2b59e7' : '#dae7ff',
-              boxShadow: filled ? '0 1px 5px #3562e8cc' : undefined,
+              background: d[index] ? '#2b59e7' : '#dae7ff',
+              boxShadow: d[index] ? '0 1px 5px #3562e8cc' : undefined,
               margin: '0 auto',
             }}
           />
@@ -52,7 +39,8 @@ function getMonthMatrix(year, month) {
   let rows = [];
   let day = 1;
   let started = false;
-  for (let week = 0; week < 6; ++week) {
+  const rowCount = Math.ceil((firstDay + daysInMonth) / 7);
+  for (let week = 0; week < rowCount; ++week) {
     let weekRow = [];
     for (let d = 0; d < 7; ++d) {
       if (!started && d === firstDay) started = true;
@@ -130,10 +118,9 @@ export default function BrailleCalendar({ onBack }) {
                 }
               >
                 <span className="calendar-day-num">{cell}</span>
-                <span className="calendar-braille">
-                  {cell.toString().split('').map((digit, idx) => (
-                    <BrailleDigit key={idx} digit={parseInt(digit)} />
-                  ))}
+                <span className="calendar-braille" aria-label={`Braille number ${cell}`}>
+                  {[BRAILLE_NUMBER_SIGN, ...cell.toString().split('').map((digit) => BRAILLE_DIGIT_DOTS[digit])]
+                    .map((pattern, idx) => <BrailleDigit key={idx} dots={pattern} />)}
                 </span>
               </div>
             ) : (

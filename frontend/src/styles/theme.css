@@ -220,8 +220,10 @@ html, body, #root, .main-bg {
   font-weight:900;
 }
 .centered-header h1 {
-  font-size: 5rem !important;
-  letter-spacing: 0.1em !important;
+  /* Make the hero title responsive so it doesn't overflow viewport
+     Use a clamp to keep size reasonable across devices */
+  font-size: clamp(2rem, 6vw, 3rem) !important;
+  letter-spacing: 0.08em !important;
 }
 
 html, body, #root, .main-bg, .interactive-bg, .centered-header, button {
@@ -231,11 +233,17 @@ html, body, #root, .main-bg, .interactive-bg, .centered-header, button {
 }
 .main-bg, .interactive-bg {
   min-height: 100vh;
-  width: 100vw;
+  /* Use percentage width so scrollbars don't create layout jumps */
+  width: 100%;
   /* Soft pastel gradient background */
   background: linear-gradient(135deg, #eaf4fb 13%, #cbe6fc 58%, #e5f1fd 100%);
   position: relative;
-  overflow: hidden;
+  /* Allow vertical scrolling only; prevent horizontal overflow */
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+  padding-bottom: 3rem; /* ensure background decorations don't cover last content */
 }
 
 .bg-decoration {
@@ -276,4 +284,136 @@ html, body, #root, .main-bg, .interactive-bg, .centered-header, button {
 @keyframes bg-float2 {
   from { transform: translateY(0px); }
   to { transform: translateY(-28px) scale(1.06); }
+}
+
+/* Force only vertical scrolling across the app and remove horizontal scrollbar */
+html, body, #root {
+  overflow-x: hidden;
+  max-width: 100%;
+}
+body {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.braille-script-output {
+  width: min(90%, 680px);
+  margin: 0 auto 1.25rem;
+  text-align: center;
+}
+
+.braille-script-output h2,
+.braille-chart-section h2 {
+  margin: 0.6rem 0;
+}
+
+.braille-script-text {
+  min-height: 1.6em;
+  margin: 0;
+  padding: 0.55em 0.8em;
+  border: 1px solid rgba(55, 83, 255, 0.18);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.72);
+  color: #183ca8;
+  font-family: 'Segoe UI Symbol', 'Apple Symbols', 'Arial Unicode MS', sans-serif;
+  font-size: clamp(1.8rem, 5vw, 2.6rem);
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.braille-script-note,
+.braille-chart-note {
+  color: #34405a;
+  font-family: Arial, sans-serif;
+  font-size: 0.95rem;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+.braille-output-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.55rem;
+  width: min(96%, 960px);
+  max-width: 960px;
+  padding: 0.5rem 0.25rem 1.5rem;
+}
+
+.braille-output-grid .braille-card {
+  flex: 0 0 60px;
+  padding: 0.8em 0.25em;
+}
+
+.braille-output-grid .braille-dots {
+  margin: 0 auto;
+}
+
+.braille-space {
+  flex: 0 0 0.4rem;
+  min-height: 1px;
+}
+
+.braille-unsupported {
+  color: #9c2f37;
+  font-family: Arial, sans-serif;
+  font-size: 1.3rem;
+}
+
+.braille-chart-section {
+  width: min(96%, 960px);
+  margin: 0 auto 1.25rem;
+  text-align: center;
+}
+
+.braille-chart-section h2 {
+  color: #2446c5;
+  font-size: 1.5rem;
+}
+
+.braille-chart-note {
+  margin: 0 auto 0.5rem;
+}
+
+.braille-chart-grid {
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+  max-width: 960px;
+  padding: 0.5rem;
+}
+
+.braille-chart-grid .braille-chart-card {
+  box-sizing: border-box;
+  width: auto;
+  min-width: 0;
+  padding: 0.65rem 0.3rem;
+}
+
+.braille-chart-card .braille-char {
+  margin-bottom: 0.1rem;
+}
+
+.braille-symbol {
+  min-height: 1.2em;
+  margin-bottom: 0.35rem;
+  color: #173b9d;
+  font-family: 'Segoe UI Symbol', 'Apple Symbols', 'Arial Unicode MS', sans-serif;
+  font-size: 1.8rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.2;
+}
+
+.braille-chart-card .braille-dots {
+  margin: 0 auto;
+}
+
+@media (max-width: 600px) {
+  .braille-chart-grid {
+    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+    gap: 0.55rem;
+  }
 }
