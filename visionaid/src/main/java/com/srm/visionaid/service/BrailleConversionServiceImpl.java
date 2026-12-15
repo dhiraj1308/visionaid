@@ -20,6 +20,8 @@ public class BrailleConversionServiceImpl implements BrailleConversionService {
     private static final Map<Character, int[]> DIGIT_DOTS = new HashMap<>();
     private static final Map<Character, int[]> PUNCT_DOTS = new HashMap<>();
     private static final int[] SPACE_DOTS = new int[]{0,0,0,0,0,0};
+    private static final int[] CAPITAL_SIGN_DOTS = new int[]{0,0,0,0,0,1};
+    private static final int[] NUMBER_SIGN_DOTS = new int[]{0,0,1,1,1,1};
 
     static {
         // letters a-z mapping (copied from frontend brailleMap)
@@ -51,7 +53,7 @@ public class BrailleConversionServiceImpl implements BrailleConversionService {
         LETTER_DOTS.put('z', new int[]{1,0,1,0,1,1});
 
         // digits mapping: copy from frontend brailleDigits for 0-9
-        DIGIT_DOTS.put('0', new int[]{0,1,1,1,1,0});
+        DIGIT_DOTS.put('0', new int[]{0,1,0,1,1,0});
         DIGIT_DOTS.put('1', new int[]{1,0,0,0,0,0});
         DIGIT_DOTS.put('2', new int[]{1,1,0,0,0,0});
         DIGIT_DOTS.put('3', new int[]{1,0,0,1,0,0});
@@ -63,40 +65,56 @@ public class BrailleConversionServiceImpl implements BrailleConversionService {
         DIGIT_DOTS.put('9', new int[]{0,1,0,1,0,0});
 
         // Basic punctuation mapped to simple patterns (use space for unknown)
-        PUNCT_DOTS.put('.', new int[]{0,0,0,0,0,1});
-        PUNCT_DOTS.put(',', new int[]{0,0,0,0,0,1});
-        PUNCT_DOTS.put('?', new int[]{0,0,0,0,0,1});
-        PUNCT_DOTS.put('!', new int[]{0,0,0,0,0,1});
-        PUNCT_DOTS.put('-', new int[]{0,0,0,0,0,0});
-        PUNCT_DOTS.put(';', new int[]{0,0,0,0,0,0});
-        PUNCT_DOTS.put(':', new int[]{0,0,0,0,0,0});
-        PUNCT_DOTS.put('\'', new int[]{0,0,0,0,0,0});
-        PUNCT_DOTS.put('"', new int[]{0,0,0,0,0,0});
+        PUNCT_DOTS.put('.', new int[]{0,1,0,0,1,1});
+        PUNCT_DOTS.put(',', new int[]{0,1,0,0,0,0});
+        PUNCT_DOTS.put('?', new int[]{0,1,1,0,0,1});
+        PUNCT_DOTS.put('!', new int[]{0,1,1,0,1,0});
+        PUNCT_DOTS.put('-', new int[]{0,0,1,0,0,1});
+        PUNCT_DOTS.put(';', new int[]{0,1,1,0,0,0});
+        PUNCT_DOTS.put(':', new int[]{0,1,0,0,1,0});
+        PUNCT_DOTS.put('\'', new int[]{0,0,1,0,0,0});
+        PUNCT_DOTS.put('"', new int[]{0,1,1,0,0,1});
+        PUNCT_DOTS.put('“', new int[]{0,1,1,0,0,1});
+        PUNCT_DOTS.put('”', new int[]{0,0,1,0,1,1});
+        PUNCT_DOTS.put('‘', new int[]{0,0,1,0,0,0});
+        PUNCT_DOTS.put('’', new int[]{0,0,1,0,0,0});
+        PUNCT_DOTS.put('(', new int[]{0,1,1,0,1,1});
+        PUNCT_DOTS.put(')', new int[]{0,1,1,0,1,1});
     }
 
     @Override
     public String convertToBraille(String input) {
-        // keep existing behavior: map to unicode braille (reuse simple logic)
         if (input == null || input.isBlank()) return "";
         StringBuilder result = new StringBuilder();
         boolean numberMode = false;
+        boolean openingDoubleQuote = true;
 
         for (char c : input.toCharArray()) {
             if (c == '\r') continue;
             if (c == '\n') { result.append('\n'); numberMode = false; continue; }
             if (Character.isWhitespace(c)) { result.append(' '); numberMode = false; continue; }
             if (Character.isDigit(c)) {
-                if (!numberMode) { result.append('⠼'); numberMode = true; }
-                result.append(digitToBrailleLetter(c));
+                if (!numberMode) result.append(dotsToUnicode(NUMBER_SIGN_DOTS));
+                numberMode = true;
+                result.append(dotsToUnicode(DIGIT_DOTS.getOrDefault(c, SPACE_DOTS)));
                 continue;
             }
-            numberMode = false;
             if (Character.isLetter(c)) {
-                if (Character.isUpperCase(c)) result.append('⠠');
-                int[] dots = LETTER_DOTS.getOrDefault(Character.toLowerCase(c), SPACE_DOTS);
+                numberMode = false;
+                if (Character.isUpperCase(c)) result.append(dotsToUnicode(CAPITAL_SIGN_DOTS));
+                int[] dots = LETTER_DOTS.get(Character.toLowerCase(c));
+                result.append(dots == null ? '?' : dotsToUnicode(dots));
+            } else if (c == '"') {
+                int[] dots = openingDoubleQuote
+                        ? new int[]{0,1,1,0,0,1}
+                        : new int[]{0,0,1,0,1,1};
                 result.append(dotsToUnicode(dots));
+                openingDoubleQuote = !openingDoubleQuote;
+                numberMode = false;
             } else {
-                result.append('?');
+                int[] dots = PUNCT_DOTS.get(c);
+                result.append(dots == null ? '?' : dotsToUnicode(dots));
+                if (c != ',' && c != '.') numberMode = false;
             }
         }
 
@@ -140,27 +158,11 @@ public class BrailleConversionServiceImpl implements BrailleConversionService {
         return patterns;
     }
 
-    private String digitToBrailleLetter(char d) {
-        return switch (d) {
-            case '1' -> "⠁";
-            case '2' -> "⠃";
-            case '3' -> "⠉";
-            case '4' -> "⠙";
-            case '5' -> "⠑";
-            case '6' -> "⠋";
-            case '7' -> "⠛";
-            case '8' -> "⠓";
-            case '9' -> "⠊";
-            case '0' -> "⠚";
-            default -> "?";
-        };
-    }
-
-    // very small helper - convert 6-dot pattern to a placeholder unicode braille glyph
-    // This is only used for storage/logging; accurate mapping to Unicode braille codepoints
-    // requires bit arithmetic. We'll return a filled glyph when non-empty.
     private String dotsToUnicode(int[] dots) {
-        for (int v : dots) if (v != 0) return "⠿";
-        return " ";
+        int codepoint = 0x2800;
+        for (int dot = 0; dot < Math.min(dots.length, 6); dot++) {
+            if (dots[dot] != 0) codepoint |= 1 << dot;
+        }
+        return String.valueOf((char) codepoint);
     }
 }

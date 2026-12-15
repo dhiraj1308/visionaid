@@ -1,41 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
-import { API_BASE } from '../api';
+import { cellsToBrailleText, textToBrailleCells } from '../braille';
 
 export default function SpeechToBraille({ onBack }) {
   const [text, setText] = useState('');
-  const [braillePatterns, setBraillePatterns] = useState([]);
   const [isRecording, setIsRecording] = useState(false);
   const recognitionRef = useRef(null);
   const baseTextRef = useRef('');
   const shouldKeepListeningRef = useRef(false);
   const [printSize, setPrintSize] = useState('small'); // 'small' or 'normal'
-
-  // Fetch dot patterns from backend (debounced)
-  useEffect(() => {
-    if (!text) { setBraillePatterns([]); return; }
-    const controller = new AbortController();
-    const id = setTimeout(() => {
-      (async () => {
-        try {
-          const res = await axios.post(`${API_BASE}/braille/dots`, text, {
-            headers: { 'Content-Type': 'text/plain' },
-            signal: controller.signal
-          });
-          const json = res.data;
-          // expect json to be array of arrays (6 ints each)
-          setBraillePatterns(json || []);
-        } catch (e) {
-          if (e.name !== 'CanceledError' && e.name !== 'AbortError') console.error('Braille fetch error', e);
-        }
-      })();
-    }, 250);
-
-    return () => {
-      controller.abort();
-      clearTimeout(id);
-    };
-  }, [text]);
+  const brailleCells = textToBrailleCells(text);
+  const braillePatterns = brailleCells
+    .filter((cell) => cell.dots)
+    .map((cell) => cell.dots);
+  const brailleScript = cellsToBrailleText(brailleCells);
+  const unsupportedCharacters = brailleCells
+    .filter((cell) => cell.kind === 'unsupported')
+    .map((cell) => cell.character);
 
   // Initialize SpeechRecognition (if available) and wire event handlers.
   useEffect(() => {
@@ -148,7 +128,9 @@ export default function SpeechToBraille({ onBack }) {
     const charHeight = isSmall ? 72 : 126;
     const viewBoxW = isSmall ? 36 : 72;
     const viewBoxH = isSmall ? 54 : 108;
-    const coords = isSmall ? [ [9,9],[27,9], [9,27],[27,27], [9,45],[27,45] ] : [ [18,18],[54,18], [18,54],[54,54], [18,90],[54,90] ];
+    // The input patterns are in dot-number order, while SVG coordinates are
+    // expressed left column top-to-bottom followed by the right column.
+    const coords = isSmall ? [ [9,9],[9,27],[9,45],[27,9],[27,27],[27,45] ] : [ [18,18],[18,54],[18,90],[54,18],[54,54],[54,90] ];
     const dotR = isSmall ? 6 : 12;
 
     const dotStyle = `
@@ -179,6 +161,10 @@ export default function SpeechToBraille({ onBack }) {
 
     const charsHtml = patterns.map((p,i) => buildCharSvg(p,i)).join('');
 
+    const escapeHtml = (value) => String(value || '').replace(/[&<>"']/g, (character) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[character]));
+
     return `
       <!doctype html>
       <html>
@@ -191,7 +177,7 @@ export default function SpeechToBraille({ onBack }) {
           <h1>Braille Output</h1>
           <section>
             <strong>Original text:</strong>
-            <pre>${String(textValue || '')}</pre>
+            <pre>${escapeHtml(textValue)}</pre>
           </section>
           <hr />
           <section class="braille-row">
@@ -315,17 +301,33 @@ export default function SpeechToBraille({ onBack }) {
         </div>
       ) : null}
 
-      <section className="braille-grid" aria-live="polite" aria-label="Braille output">
-        {braillePatterns.length === 0 ? (
+      {text.trim().length > 0 && (
+        <section className="braille-script-output" aria-label="Braille script output">
+          <h2>Braille script</h2>
+          <p className="braille-script-text" aria-live="polite">{brailleScript}</p>
+          {unsupportedCharacters.length > 0 && (
+            <p className="braille-script-note" role="status">
+              Unsupported characters are shown as replacement marks: {unsupportedCharacters.join(' ')}
+            </p>
+          )}
+        </section>
+      )}
+
+      <section className="braille-grid braille-output-grid" aria-live="polite" aria-label="Braille output">
+        {brailleCells.length === 0 ? (
           <p style={{ textAlign: 'center', fontSize: '1rem', color: '#666' }}>No Braille output yet</p>
         ) : (
-          braillePatterns.map((dots, i) => (
-            <div key={i} className="braille-card" aria-label="Braille character">
-              <div className="braille-dots">
-                {[0,1,2,3,4,5].map(idx => (
-                  <div key={idx} className={`dot${dots[idx] ? ' filled' : ''}`}></div>
-                ))}
-              </div>
+          brailleCells.map(({ dots, character, kind }, i) => kind === 'space' ? (
+            <span key={i} className="braille-space" aria-hidden="true">&nbsp;</span>
+          ) : (
+            <div key={i} className="braille-card" aria-label={kind === 'unsupported' ? `Unsupported character ${character}` : `Braille for ${character}`}>
+              {dots ? (
+                <div className="braille-dots">
+                  {[0, 3, 1, 4, 2, 5].map((idx) => (
+                    <div key={idx} className={`dot${dots[idx] ? ' filled' : ''}`} />
+                  ))}
+                </div>
+              ) : <span className="braille-unsupported">{character}</span>}
             </div>
           ))
         )}

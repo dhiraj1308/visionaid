@@ -1,4 +1,4 @@
-calendar-container {
+.braille-calendar-container {
   max-width: 650px;
   margin: 0 auto 2.5em auto;
   background: rgba(255,255,255,0.32);
@@ -97,7 +97,7 @@ calendar-container {
 .calendar-braille {
   display: flex;
   flex-direction: row;
-  gap: 2px;
+  gap: 0;
   margin-top: 3px;
 }
 
